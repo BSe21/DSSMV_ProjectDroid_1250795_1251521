@@ -3,6 +3,10 @@ package com.example.bettergym.handler;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 
+import com.google.android.gms.tasks.Tasks;
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseUser;
+
 import java.io.BufferedReader;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -14,6 +18,18 @@ import java.util.Map;
 
 public class NetworkHandler {
 
+    // As regras do Firestore exigem utilizador autenticado, por isso os pedidos
+    // ao Firestore levam o idToken. Não chamar na main thread (Tasks.await bloqueia).
+    private static void adicionarToken(HttpURLConnection conexao, String urlString) throws Exception {
+        if (!urlString.startsWith("https://firestore.googleapis.com/")) return;
+
+        FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+        if (user == null) return;
+
+        String token = Tasks.await(user.getIdToken(false)).getToken();
+        conexao.setRequestProperty("Authorization", "Bearer " + token);
+    }
+
     public static String post(String urlString, String jsonBody, Map<String, String> headers) throws Exception {
         URL url = new URL(urlString);
         HttpURLConnection conexao = (HttpURLConnection) url.openConnection();
@@ -22,6 +38,8 @@ public class NetworkHandler {
         conexao.setConnectTimeout(10000);
         conexao.setReadTimeout(10000);
         conexao.setDoOutput(true);
+
+        adicionarToken(conexao, urlString);
 
         if (headers != null) {
             for (Map.Entry<String, String> header : headers.entrySet()) {
@@ -64,6 +82,8 @@ public class NetworkHandler {
         conexao.setConnectTimeout(10000);
         conexao.setReadTimeout(10000);
 
+        adicionarToken(conexao, urlString);
+
         if (headers != null) {
             for (Map.Entry<String, String> header : headers.entrySet()) {
                 conexao.setRequestProperty(header.getKey(), header.getValue());
@@ -98,6 +118,8 @@ public class NetworkHandler {
         conexao.setConnectTimeout(10000);
         conexao.setReadTimeout(10000);
         conexao.setDoOutput(true);
+
+        adicionarToken(conexao, urlString);
 
         if (headers != null) {
             for (Map.Entry<String, String> header : headers.entrySet()) {
@@ -138,6 +160,8 @@ public class NetworkHandler {
         conexao.setRequestMethod("DELETE");
         conexao.setConnectTimeout(10000);
         conexao.setReadTimeout(10000);
+
+        adicionarToken(conexao, urlString);
 
         if (headers != null) {
             for (Map.Entry<String, String> header : headers.entrySet()) {
